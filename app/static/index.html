@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Twiggy Genie — AI Food Ordering</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">⚡</span>
+      <div>
+        <h1>Twiggy Genie</h1>
+        <p class="subtitle">Safe, MCP-powered food ordering across 6 cities</p>
+      </div>
+    </div>
+    <div id="user-badge" class="user-badge hidden"></div>
+  </header>
+
+  <main id="auth-view" class="auth-card">
+    <div class="tabs">
+      <button id="tab-login" class="tab active" type="button">Log in</button>
+      <button id="tab-signup" class="tab" type="button">Sign up</button>
+    </div>
+
+    <form id="login-form">
+      <label>Email <input type="email" id="login-email" required placeholder="you@example.com" /></label>
+      <label>Password <input type="password" id="login-password" required placeholder="••••••" /></label>
+      <button type="submit" class="btn-primary">Log in</button>
+    </form>
+
+    <form id="signup-form" class="hidden">
+      <label>Name <input type="text" id="su-name" required placeholder="Asha Rao" /></label>
+      <label>Email <input type="email" id="su-email" required placeholder="asha@example.com" /></label>
+      <label>Password <input type="password" id="su-password" required minlength="4" placeholder="min 4 chars" /></label>
+      <div class="row">
+        <label>City
+          <select id="su-city">
+            <option>Bengaluru</option>
+            <option>Mumbai</option>
+            <option>Delhi</option>
+            <option>Hyderabad</option>
+            <option>Chennai</option>
+            <option>Pune</option>
+          </select>
+        </label>
+        <label>Diet
+          <select id="su-diet">
+            <option value="veg">Veg</option>
+            <option value="jain">Jain</option>
+            <option value="eggetarian">Eggetarian</option>
+            <option value="nonveg">Non-veg</option>
+          </select>
+        </label>
+      </div>
+      <label>Address <input type="text" id="su-address" required placeholder="Indiranagar 100ft Rd, Bengaluru" /></label>
+      <div class="row">
+        <label>Allergens (comma-separated) <input type="text" id="su-allergens" placeholder="peanut, dairy" /></label>
+        <label>Default Budget (₹) <input type="number" id="su-budget" value="500" min="50" /></label>
+      </div>
+      <button type="submit" class="btn-primary">Create account</button>
+    </form>
+    <p id="auth-error" class="error hidden"></p>
+  </main>
+
+  <main id="app-view" class="layout hidden">
+    <section class="chat-panel">
+      <div id="messages" class="messages">
+        <div class="msg assistant">
+          <strong>Genie:</strong> Hi! Tell me what you're craving—like
+          <em>"something spicy under ₹300 that arrives in 30 minutes, no peanuts"</em>.
+          I'll always respect your diet &amp; allergens and ask before placing your order.
+        </div>
+      </div>
+
+      <form id="chat-form" class="chat-input">
+        <input id="chat-text" type="text" placeholder="Ask Genie to search, add, swap, preview, or track..." autocomplete="off" />
+        <button type="submit" class="btn-primary">Send</button>
+      </form>
+    </section>
+
+    <aside class="side-panel">
+      <div class="card">
+        <div class="card-head">
+          <h2>Your Cart</h2>
+          <button id="clear-cart-btn" class="btn-link" type="button">Clear</button>
+        </div>
+        <div id="cart-items" class="cart-list"><p class="muted">Cart is empty.</p></div>
+        <div id="cart-summary" class="cart-summary hidden"></div>
+        <button id="preview-btn" class="btn-secondary hidden" type="button">Preview Order</button>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Live Orders</h2>
+          <button id="refresh-orders-btn" class="btn-link" type="button">Refresh</button>
+        </div>
+        <div id="orders-list" class="orders-list"><p class="muted">No orders yet.</p></div>
+      </div>
+
+      <div class="card">
+        <h2>Profile &amp; Safety</h2>
+        <div id="profile-summary" class="profile-summary"></div>
+        <button id="logout-btn" class="btn-link danger" type="button">Log out</button>
+      </div>
+    </aside>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

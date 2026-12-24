@@ -1,0 +1,68 @@
+"""Main FastAPI entrypoint serving Commerce API, MCP server (/mcp), and Genie Web UI (/)."""
+
+from __future__ import annotations
+
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from app.api import auth_routes, chat_routes, commerce_routes
+from app.db import Base, SessionLocal, engine
+from app.mcp_server import build_mcp_asgi_app, mcp
+from app.models import Restaurant
+from app.seed import seed_database
+
+
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Ensure schema exists and dataset is seeded idempotently on startup
+    Base.metadata.create_all(bind=engine)
+    with SessionLocal() as db:
+        if db.query(Restaurant).count() == 0:
+            try:
+                seed_database(db)
+            except FileNotFoundError:
+                pass
+    async with mcp.session_manager.run():
+        yield
+
+
+app = FastAPI(
+    title="Twiggy Genie",
+    version="1.0.0",
+    description="AI-powered food ordering platform with Commerce API, remote MCP server, and Genie web chat.",
+    lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(auth_routes.router)
+app.include_router(commerce_routes.router)
+app.include_router(chat_routes.router)
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok", "service": "twiggy-genie"}
+
+
+@app.get("/")
+def serve_index():
+    return FileResponse(STATIC_DIR / "index.html")
+
+
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+app.mount("/mcp", build_mcp_asgi_app())
