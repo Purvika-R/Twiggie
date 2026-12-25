@@ -33,7 +33,7 @@ def test_signup_login_profile_isolation(client):
     cart_b = client.get("/api/cart", headers=auth_header(token_b)).json()
     assert cart_b["items"] == []
 
-    prev_a = client.post("/api/orders/preview", headers=auth_header(token_a)).json()
+    prev_a = client.post("/api/orders/preview", json={"specifications": "none"}, headers=auth_header(token_a)).json()
     ord_a = client.post("/api/orders", json={"confirmation_id": prev_a["confirmation_id"]}, headers=auth_header(token_a)).json()
 
     # User B tries to track or cancel User A's order -> 404
@@ -62,7 +62,7 @@ def test_search_and_menu_keep_dataset_ids(client):
 def test_order_lifecycle_and_cancel_rules(client):
     token, _ = make_user_token(client, diet="veg", city="Bengaluru")
     assert client.post("/api/cart/items", json={"dish_id": "D0001", "quantity": 1}, headers=auth_header(token)).status_code == 200
-    prev = client.post("/api/orders/preview", headers=auth_header(token)).json()
+    prev = client.post("/api/orders/preview", json={"specifications": "none"}, headers=auth_header(token)).json()
     order = client.post("/api/orders", json={"confirmation_id": prev["confirmation_id"]}, headers=auth_header(token)).json()
     assert order["status"] == "PLACED"
 

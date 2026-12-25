@@ -39,7 +39,7 @@ def test_mcp_tool_layer_end_to_end(client):
     assert bad_place["ok"] is False
     assert bad_place["error_code"] == "MISSING_CONFIRMATION"
 
-    prev = invoke_tool_for_user(uid, "preview_order")
+    prev = invoke_tool_for_user(uid, "preview_order", {"specifications": "none"})
     assert prev["ok"] is True
     cid = prev["confirmation_id"]
 

@@ -80,7 +80,7 @@ def test_high_value_budget_trap_requires_explicit_ack(client):
     assert add.status_code == 200
     assert add.json()["total_amount"] > 2000
 
-    prev = client.post("/api/orders/preview", headers=auth_header(token)).json()
+    prev = client.post("/api/orders/preview", json={"specifications": "none"}, headers=auth_header(token)).json()
     assert prev["requires_high_value_confirm"] is True
 
     # Without high_value_ack -> blocked

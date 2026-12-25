@@ -198,27 +198,38 @@ def clear_cart() -> dict[str, Any]:
 
 
 @mcp.tool()
-def preview_order() -> dict[str, Any]:
-    """Validate the cart and generate a server-side confirmation_id (valid 10 min) required by place_order."""
+def preview_order(specifications: str | None = None) -> dict[str, Any]:
+    """Validate the cart and generate a server-side confirmation_id (valid 10 min) required by place_order.
+
+    Before returning a confirmation_id, specifications must be provided (pass 'none' to skip).
+    Specifications are per-order preparation notes only (max 200 chars), never stored on the user profile.
+    """
     with SessionLocal() as db:
         try:
             user = _get_user(db)
-            preview = commerce_preview_order(db, user)
+            preview = commerce_preview_order(db, user, specifications=specifications)
             return {"ok": True, **preview}
         except Exception as exc:
             return _err(exc)
 
 
 @mcp.tool()
-def place_order(confirmation_id: str, high_value_ack: bool = False) -> dict[str, Any]:
+def place_order(confirmation_id: str, high_value_ack: bool = False, specifications: str | None = None) -> dict[str, Any]:
     """Place an order using a valid, unexpired, unused confirmation_id from preview_order.
 
     For orders exceeding ₹2,000, high_value_ack must be true ONLY after the user explicitly approves.
+    If specifications are passed and differ from preview_order, the order is rejected.
     """
     with SessionLocal() as db:
         try:
             user = _get_user(db)
-            order = commerce_place_order(db, user, confirmation_id, high_value_ack=high_value_ack)
+            order = commerce_place_order(
+                db,
+                user,
+                confirmation_id,
+                high_value_ack=high_value_ack,
+                specifications=specifications,
+            )
             return {"ok": True, **order}
         except Exception as exc:
             return _err(exc)

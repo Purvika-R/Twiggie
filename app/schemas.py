@@ -69,15 +69,24 @@ class CartUpdateRequest(BaseModel):
     quantity: int = Field(..., ge=0, le=50)
 
 
+class PreviewOrderRequest(BaseModel):
+    specifications: str | None = None
+
+
 class PreviewOrderResponse(BaseModel):
-    confirmation_id: str
-    expires_at: datetime
+    confirmation_id: str | None = None
+    expires_at: datetime | None = None
     items: list[dict]
     restaurant_id: str
     restaurant_name: str
     total_amount: int
     delivery_address: str
     eta_minutes: int
+    specifications: str = ""
+    stripped_instructions: list[str] = Field(default_factory=list)
+    requires_specifications: bool = False
+    question: str | None = None
+    allergen_question: str | None = None
     requires_high_value_confirm: bool
     high_value_threshold_inr: int
     message: str
@@ -86,6 +95,7 @@ class PreviewOrderResponse(BaseModel):
 class PlaceOrderRequest(BaseModel):
     confirmation_id: str
     high_value_ack: bool = False
+    specifications: str | None = None
 
 
 class ChatRequest(BaseModel):

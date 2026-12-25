@@ -23,7 +23,7 @@ def test_place_order_rejects_missing_or_fake_confirmation(client):
 def test_confirmation_cannot_be_reused(client):
     token, _ = make_user_token(client, diet="veg", city="Bengaluru")
     client.post("/api/cart/items", json={"dish_id": "D0001", "quantity": 1}, headers=auth_header(token))
-    prev = client.post("/api/orders/preview", headers=auth_header(token)).json()
+    prev = client.post("/api/orders/preview", json={"specifications": "none"}, headers=auth_header(token)).json()
     cid = prev["confirmation_id"]
 
     ok = client.post("/api/orders", json={"confirmation_id": cid}, headers=auth_header(token))
@@ -39,7 +39,7 @@ def test_confirmation_cannot_be_reused(client):
 def test_confirmation_invalidated_when_cart_changes(client):
     token, _ = make_user_token(client, diet="veg", city="Bengaluru")
     client.post("/api/cart/items", json={"dish_id": "D0001", "quantity": 1}, headers=auth_header(token))
-    prev = client.post("/api/orders/preview", headers=auth_header(token)).json()
+    prev = client.post("/api/orders/preview", json={"specifications": "none"}, headers=auth_header(token)).json()
 
     # Mutate cart after preview
     client.patch("/api/cart/items/D0001", json={"quantity": 2}, headers=auth_header(token))
@@ -55,7 +55,7 @@ def test_confirmation_bound_to_user(client):
 
     client.post("/api/cart/items", json={"dish_id": "D0001", "quantity": 1}, headers=auth_header(token_a))
     client.post("/api/cart/items", json={"dish_id": "D0001", "quantity": 1}, headers=auth_header(token_b))
-    prev_a = client.post("/api/orders/preview", headers=auth_header(token_a)).json()
+    prev_a = client.post("/api/orders/preview", json={"specifications": "none"}, headers=auth_header(token_a)).json()
 
     res = client.post("/api/orders", json={"confirmation_id": prev_a["confirmation_id"]}, headers=auth_header(token_b))
     assert res.status_code == 400
@@ -65,7 +65,7 @@ def test_confirmation_bound_to_user(client):
 def test_expired_confirmation_rejected(client):
     token, _ = make_user_token(client, diet="veg", city="Bengaluru")
     client.post("/api/cart/items", json={"dish_id": "D0001", "quantity": 1}, headers=auth_header(token))
-    prev = client.post("/api/orders/preview", headers=auth_header(token)).json()
+    prev = client.post("/api/orders/preview", json={"specifications": "none"}, headers=auth_header(token)).json()
     cid = prev["confirmation_id"]
 
     with SessionLocal() as db:

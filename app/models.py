@@ -112,6 +112,7 @@ class OrderConfirmation(Base):
     total_amount: Mapped[int] = mapped_column(Integer, nullable=False)
     delivery_address: Mapped[str] = mapped_column(String(255), nullable=False)
     eta_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
+    specifications: Mapped[str] = mapped_column(Text, nullable=False, default="")
     requires_high_value_confirm: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

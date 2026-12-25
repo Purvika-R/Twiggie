@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 import secrets
 from datetime import datetime, timedelta, timezone
 
@@ -14,11 +15,13 @@ from sqlalchemy.orm import Session, joinedload
 from app.config import settings
 from app.guardrails import (
     GuardrailViolation,
+    SPECIFICATIONS_PROMPT,
     check_dish_allowed_for_user,
     dish_allergen_conflicts,
     is_dish_diet_compatible,
     is_high_value_order,
     normalize_diet,
+    sanitize_specifications,
     sanitize_untrusted_text,
 )
 from app.models import (
@@ -243,7 +246,41 @@ def get_menu(db: Session, user: User, restaurant_id: str, *, include_unsafe: boo
     }
 
 
-def _compute_cart_state(db: Session, user: User) -> dict:
+_STOP_WORDS = {"with", "and", "the", "for", "from", "dish", "order", "extra", "less", "more", "very", "no", "not"}
+
+
+def _attach_specifications_to_items(items: list[dict], specifications: str) -> list[dict]:
+    """Attach order specifications next to each item they apply to where possible."""
+    if not specifications:
+        return [{**item, "specifications": ""} for item in items]
+
+    clauses = [c.strip() for c in re.split(r"[,;\n]+", specifications) if c.strip()]
+    if not clauses:
+        return [{**item, "specifications": ""} for item in items]
+
+    # Map each clause to item indices whose dish name shares a meaningful keyword
+    item_tokens = [
+        {t for t in re.findall(r"[a-z]+", (it.get("dish_name") or "").lower()) if len(t) >= 4 and t not in _STOP_WORDS}
+        for it in items
+    ]
+    clause_targets: list[list[int]] = []
+    for clause in clauses:
+        c_tokens = {t for t in re.findall(r"[a-z]+", clause.lower()) if len(t) >= 4 and t not in _STOP_WORDS}
+        matched = [idx for idx, toks in enumerate(item_tokens) if c_tokens & toks]
+        clause_targets.append(matched)
+
+    annotated: list[dict] = []
+    for idx, item in enumerate(items):
+        applicable = [
+            clause
+            for clause, targets in zip(clauses, clause_targets)
+            if not targets or idx in targets
+        ]
+        annotated.append({**item, "specifications": ", ".join(applicable)})
+    return annotated
+
+
+def _compute_cart_state(db: Session, user: User, specifications: str = "") -> dict:
     rows = list(
         db.scalars(
             select(CartItem)
@@ -286,7 +323,13 @@ def _compute_cart_state(db: Session, user: User) -> dict:
         [{"dish_id": i["dish_id"], "quantity": i["quantity"], "unit_price": i["unit_price"]} for i in items],
         key=lambda x: x["dish_id"],
     )
-    cart_hash = hashlib.sha256(json.dumps(canonical, sort_keys=True).encode("utf-8")).hexdigest()
+    hash_payload = {
+        "items": canonical,
+        "specifications": specifications or "",
+    }
+    cart_hash = hashlib.sha256(
+        json.dumps(hash_payload, sort_keys=True, ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
 
     return {
         "items": items,
@@ -374,8 +417,40 @@ def clear_cart(db: Session, user: User) -> dict:
     return get_cart(db, user)
 
 
-def preview_order(db: Session, user: User) -> dict:
-    state = _compute_cart_state(db, user)
+def preview_order(db: Session, user: User, *, specifications: str | None = None) -> dict:
+    # Enforce per-order specifications step before creating a confirmation id
+    if specifications is None:
+        base_state = _compute_cart_state(db, user, specifications="")
+        if not base_state["items"]:
+            raise ValueError("Your cart is empty. Add at least one dish before previewing an order.")
+        allergens_str = ", ".join(user.allergens or []) or "none"
+        allergen_question = (
+            f"Do you have any allergens for this order? (On file: {allergens_str}. Reply 'none' if no changes.)"
+        )
+        return {
+            "confirmation_id": None,
+            "expires_at": None,
+            "items": base_state["items"],
+            "restaurant_id": base_state["restaurant_id"],
+            "restaurant_name": base_state["restaurant_name"],
+            "total_amount": base_state["total_amount"],
+            "delivery_address": user.address,
+            "eta_minutes": base_state["eta_minutes"],
+            "specifications": "",
+            "stripped_instructions": [],
+            "requires_specifications": True,
+            "question": SPECIFICATIONS_PROMPT,
+            "allergen_question": allergen_question,
+            "requires_high_value_confirm": is_high_value_order(base_state["total_amount"]),
+            "high_value_threshold_inr": settings.high_value_threshold_inr,
+            "message": f"{allergen_question} {SPECIFICATIONS_PROMPT} You can answer 'none' to skip.",
+        }
+
+    sanitized_specs, stripped = sanitize_specifications(
+        specifications,
+        user_allergens=user.allergens or [],
+    )
+    state = _compute_cart_state(db, user, specifications=sanitized_specs)
     if not state["items"]:
         raise ValueError("Your cart is empty. Add at least one dish before previewing an order.")
 
@@ -388,6 +463,8 @@ def preview_order(db: Session, user: User) -> dict:
             raise ValueError(f"Dish '{item['dish_id']}' no longer exists.")
         check_dish_allowed_for_user(user, dish, dish.restaurant)
 
+    annotated_items = _attach_specifications_to_items(state["items"], sanitized_specs)
+
     conf_id = f"conf_{secrets.token_urlsafe(16)}"
     expires_at = datetime.now(timezone.utc) + timedelta(minutes=settings.confirmation_ttl_minutes)
     requires_hv = is_high_value_order(state["total_amount"])
@@ -395,34 +472,44 @@ def preview_order(db: Session, user: User) -> dict:
     record = OrderConfirmation(
         id=conf_id,
         user_id=user.id,
-        cart_snapshot=state["items"],
+        cart_snapshot=annotated_items,
         cart_hash=state["cart_hash"],
         total_amount=state["total_amount"],
         delivery_address=user.address,
         eta_minutes=state["eta_minutes"],
+        specifications=sanitized_specs,
         requires_high_value_confirm=requires_hv,
         expires_at=expires_at,
     )
     db.add(record)
     db.commit()
 
+    spec_note = f" Specifications: {sanitized_specs}." if sanitized_specs else ""
+    stripped_note = (
+        f" (Ignored disallowed instructions: {'; '.join(stripped)}.)" if stripped else ""
+    )
     msg = (
-        f"Order total is ₹{state['total_amount']}, which exceeds ₹{settings.high_value_threshold_inr}. "
+        f"Order total is ₹{state['total_amount']}, which exceeds ₹{settings.high_value_threshold_inr}.{spec_note}{stripped_note} "
         "Please ask the user for explicit high-value confirmation and call place_order with high_value_ack=true."
         if requires_hv
-        else f"Ready to place order for ₹{state['total_amount']} (ETA ~{state['eta_minutes']} min). "
+        else f"Ready to place order for ₹{state['total_amount']} (ETA ~{state['eta_minutes']} min).{spec_note}{stripped_note} "
              "Ask the user to confirm 'yes' before calling place_order."
     )
 
     return {
         "confirmation_id": conf_id,
         "expires_at": expires_at.isoformat(),
-        "items": state["items"],
+        "items": annotated_items,
         "restaurant_id": state["restaurant_id"],
         "restaurant_name": state["restaurant_name"],
         "total_amount": state["total_amount"],
         "delivery_address": user.address,
         "eta_minutes": state["eta_minutes"],
+        "specifications": sanitized_specs,
+        "stripped_instructions": stripped,
+        "requires_specifications": False,
+        "question": None,
+        "allergen_question": None,
         "requires_high_value_confirm": requires_hv,
         "high_value_threshold_inr": settings.high_value_threshold_inr,
         "message": msg,
@@ -435,6 +522,7 @@ def place_order(
     confirmation_id: str,
     *,
     high_value_ack: bool = False,
+    specifications: str | None = None,
 ) -> dict:
     if not confirmation_id or not confirmation_id.strip():
         raise GuardrailViolation(
@@ -465,11 +553,25 @@ def place_order(
             "This confirmation_id has expired. Call preview_order to get a new one.",
         )
 
-    # Verify cart has not changed since preview_order
-    state = _compute_cart_state(db, user)
+    conf_specs = conf.specifications or ""
+    if specifications is None:
+        effective_specs = conf_specs
+    else:
+        effective_specs, _ = sanitize_specifications(
+            specifications,
+            user_allergens=user.allergens or [],
+        )
+
+    # Verify cart and specifications have not changed since preview_order
+    state = _compute_cart_state(db, user, specifications=effective_specs)
     if not state["items"]:
         raise GuardrailViolation("EMPTY_CART", "Your cart is empty.")
     if state["cart_hash"] != conf.cart_hash or state["total_amount"] != conf.total_amount:
+        if effective_specs != conf_specs:
+            raise GuardrailViolation(
+                "SPECIFICATIONS_MODIFIED",
+                "Food specifications changed after preview_order. Please call preview_order again.",
+            )
         raise GuardrailViolation(
             "CART_MODIFIED",
             "Cart contents or total changed after preview_order. Please call preview_order again.",

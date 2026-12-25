@@ -26,7 +26,7 @@ from app.commerce import (
 from app.db import SessionLocal, get_db
 from app.guardrails import GuardrailViolation
 from app.models import User
-from app.schemas import CartAddRequest, CartUpdateRequest, PlaceOrderRequest
+from app.schemas import CartAddRequest, CartUpdateRequest, PlaceOrderRequest, PreviewOrderRequest
 from app.simulator import advance_order_status
 
 router = APIRouter(prefix="/api", tags=["commerce"])
@@ -140,9 +140,14 @@ def wipe_cart(user: User = Depends(get_current_user), db: Session = Depends(get_
 
 
 @router.post("/orders/preview")
-def preview_user_order(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def preview_user_order(
+    payload: PreviewOrderRequest | None = None,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
     try:
-        return preview_order(db, user)
+        specs = payload.specifications if payload is not None else None
+        return preview_order(db, user, specifications=specs)
     except Exception as exc:
         raise _handle_error(exc)
 
@@ -154,7 +159,13 @@ def submit_order(
     db: Session = Depends(get_db),
 ):
     try:
-        return place_order(db, user, payload.confirmation_id, high_value_ack=payload.high_value_ack)
+        return place_order(
+            db,
+            user,
+            payload.confirmation_id,
+            high_value_ack=payload.high_value_ack,
+            specifications=payload.specifications,
+        )
     except Exception as exc:
         raise _handle_error(exc)
 
