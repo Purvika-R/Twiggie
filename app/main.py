@@ -33,11 +33,27 @@ def _ensure_confirmation_specifications_column() -> None:
             conn.execute(text("ALTER TABLE order_confirmations ADD COLUMN specifications TEXT NOT NULL DEFAULT ''"))
 
 
+def _ensure_cart_item_snapshot_columns() -> None:
+    """Add dish snapshot columns to cart_items on existing databases if missing."""
+    inspector = inspect(engine)
+    if "cart_items" not in inspector.get_table_names():
+        return
+    cols = {c["name"] for c in inspector.get_columns("cart_items")}
+    with engine.begin() as conn:
+        if "dish_name" not in cols:
+            conn.execute(text("ALTER TABLE cart_items ADD COLUMN dish_name VARCHAR(160) NOT NULL DEFAULT ''"))
+        if "unit_price" not in cols:
+            conn.execute(text("ALTER TABLE cart_items ADD COLUMN unit_price INTEGER NOT NULL DEFAULT 0"))
+        if "prep_minutes" not in cols:
+            conn.execute(text("ALTER TABLE cart_items ADD COLUMN prep_minutes INTEGER NOT NULL DEFAULT 0"))
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     # Ensure schema exists and dataset is seeded idempotently on startup
     Base.metadata.create_all(bind=engine)
     _ensure_confirmation_specifications_column()
+    _ensure_cart_item_snapshot_columns()
     with SessionLocal() as db:
         if db.query(Restaurant).count() == 0:
             try:

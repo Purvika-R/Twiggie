@@ -298,22 +298,27 @@ def _compute_cart_state(db: Session, user: User, specifications: str = "") -> di
     for row in rows:
         d = row.dish
         r = d.restaurant
-        line_total = d.price * row.quantity
+        item_name = row.dish_name or d.name
+        item_price = row.unit_price if row.unit_price else d.price
+        item_prep = row.prep_minutes if row.prep_minutes else d.prep_minutes
+        line_total = item_price * row.quantity
         total += line_total
-        eta, _ = calculate_eta_minutes(d.prep_minutes, r, user)
+        eta, _ = calculate_eta_minutes(item_prep, r, user)
         max_eta = max(max_eta, eta)
         rest_ids.add(r.id)
         rest_name = r.name
         items.append({
             "dish_id": d.id,
-            "dish_name": d.name,
+            "dish_name": item_name,
+            "name": item_name,
             "restaurant_id": r.id,
             "restaurant_name": r.name,
             "veg_type": d.veg_type,
             "jain_friendly": d.jain_friendly,
             "spice_level": d.spice_level,
             "allergens": list(d.allergens or []),
-            "unit_price": d.price,
+            "unit_price": item_price,
+            "prep_minutes": item_prep,
             "quantity": row.quantity,
             "line_total": line_total,
             "eta_minutes": eta,
@@ -381,8 +386,23 @@ def add_to_cart(db: Session, user: User, dish_id: str, quantity: int = 1) -> dic
     existing = next((ci for ci in existing_items if ci.dish_id == dish.id), None)
     if existing:
         existing.quantity = min(existing.quantity + quantity, 50)
+        if not existing.dish_name:
+            existing.dish_name = dish.name
+        if not existing.unit_price:
+            existing.unit_price = dish.price
+        if not existing.prep_minutes:
+            existing.prep_minutes = dish.prep_minutes
     else:
-        db.add(CartItem(user_id=user.id, dish_id=dish.id, quantity=quantity))
+        db.add(
+            CartItem(
+                user_id=user.id,
+                dish_id=dish.id,
+                dish_name=dish.name,
+                unit_price=dish.price,
+                prep_minutes=dish.prep_minutes,
+                quantity=quantity,
+            )
+        )
 
     db.commit()
     return get_cart(db, user)

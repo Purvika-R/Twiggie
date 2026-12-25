@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" width="600" height="400">
+  <rect width="600" height="400" rx="24" fill="#E0F2FE"/>
+  <circle cx="300" cy="175" r="92" fill="#0284C7" opacity="0.14"/>
+  <text x="300" y="205" font-size="96" text-anchor="middle">🦐</text>
+  <text x="300" y="318" font-family="system-ui, -apple-system, sans-serif" font-size="30" font-weight="600" fill="#0284C7" text-anchor="middle">Seafood</text>
+</svg>

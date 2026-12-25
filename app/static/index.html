@@ -65,19 +65,19 @@
   </main>
 
   <main id="app-view" class="layout hidden">
-    <section class="chat-panel">
-      <div id="messages" class="messages">
-        <div class="msg assistant">
-          <strong>Genie:</strong> Hi! Tell me what you're craving—like
-          <em>"something spicy under ₹300 that arrives in 30 minutes, no peanuts"</em>.
-          I'll always respect your diet &amp; allergens and ask before placing your order.
+    <section class="browse-panel">
+      <div class="browse-header">
+        <div>
+          <h2 id="browse-title">Open Restaurants</h2>
+          <p id="browse-subtitle" class="muted">Showing dishes safe for your diet &amp; allergens</p>
         </div>
+        <form id="browse-search-form" class="browse-search">
+          <input id="browse-search-input" type="search" placeholder="Search dishes or restaurants..." autocomplete="off" />
+          <button type="submit" class="btn-primary">Search</button>
+        </form>
       </div>
-
-      <form id="chat-form" class="chat-input">
-        <input id="chat-text" type="text" placeholder="Ask Genie to search, add, swap, preview, or track..." autocomplete="off" />
-        <button type="submit" class="btn-primary">Send</button>
-      </form>
+      <div id="browse-status" class="muted hidden"></div>
+      <div id="restaurant-grid" class="restaurant-grid"></div>
     </section>
 
     <aside class="side-panel">
@@ -105,8 +105,38 @@
         <button id="logout-btn" class="btn-link danger" type="button">Log out</button>
       </div>
     </aside>
+
+    <!-- Floating Genie chat drawer (full screen on mobile) -->
+    <section id="chat-widget" class="chat-widget hidden" aria-label="Twiggy Genie chat">
+      <div class="chat-widget-head">
+        <div>
+          <strong>⚡ Twiggy Genie</strong>
+          <div class="chat-widget-sub">Safe ordering assistant</div>
+        </div>
+        <button id="chat-close-btn" class="chat-close-btn" type="button" aria-label="Close chat">✕</button>
+      </div>
+      <div id="messages" class="messages">
+        <div class="msg assistant">
+          <strong>Genie:</strong> Hi! Tell me what you're craving—like
+          <em>"something spicy under ₹300 that arrives in 30 minutes, no peanuts"</em>.
+          I'll always respect your diet &amp; allergens and ask before placing your order.
+        </div>
+      </div>
+      <form id="chat-form" class="chat-input">
+        <input id="chat-text" type="text" placeholder="Ask Genie to search, add, swap, preview, or track..." autocomplete="off" />
+        <button type="submit" class="btn-primary">Send</button>
+      </form>
+    </section>
+
+    <!-- Floating Genie assistant button & first-visit bubble -->
+    <div id="genie-fab-wrap" class="genie-fab-wrap">
+      <button id="genie-help-bubble" class="genie-help-bubble" type="button">Need help ordering?</button>
+      <button id="genie-fab" class="genie-fab" type="button" aria-label="Open Genie chat">⚡</button>
+    </div>
   </main>
 
+  <script src="/static/browse.js"></script>
+  <script src="/static/trace.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>
