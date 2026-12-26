@@ -346,11 +346,27 @@
           <strong>Twiggy Genie</strong>
           <div class="chat-widget-sub">Safe ordering assistant</div>
         </div>
-        <button id="chat-close-btn" class="chat-close-btn" type="button" aria-label="Close chat">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
-            <path d="M18 6 6 18M6 6l12 12"/>
-          </svg>
-        </button>
+        <div class="chat-head-actions">
+          <button
+            id="voice-speaker-toggle"
+            class="chat-icon-btn"
+            type="button"
+            aria-label="Read replies aloud"
+            aria-pressed="false"
+            title="Read replies aloud (off)"
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+              <line x1="23" y1="9" x2="17" y2="15"/>
+              <line x1="17" y1="9" x2="23" y2="15"/>
+            </svg>
+          </button>
+          <button id="chat-close-btn" class="chat-close-btn" type="button" aria-label="Close chat">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+              <path d="M18 6 6 18M6 6l12 12"/>
+            </svg>
+          </button>
+        </div>
       </div>
       <div id="messages" class="messages">
         <div class="msg assistant">
@@ -359,8 +375,24 @@
           I'll always respect your diet &amp; allergens and ask before placing your order.
         </div>
       </div>
+      <div id="voice-status" class="voice-status hidden" role="status" aria-live="polite"></div>
       <form id="chat-form" class="chat-input">
         <input id="chat-text" type="text" placeholder="Ask Genie to search, add, swap, preview, or track..." autocomplete="off" />
+        <button
+          id="voice-mic-btn"
+          class="voice-mic-btn"
+          type="button"
+          aria-label="Start voice input"
+          aria-pressed="false"
+          title="Start voice input"
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="2" width="6" height="12" rx="3"/>
+            <path d="M5 10a7 7 0 0 0 14 0"/>
+            <line x1="12" y1="17" x2="12" y2="21"/>
+            <line x1="8" y1="21" x2="16" y2="21"/>
+          </svg>
+        </button>
         <button type="submit" class="btn-primary">Send</button>
       </form>
     </section>
@@ -378,6 +410,7 @@
 
   <script src="/static/browse.js"></script>
   <script src="/static/trace.js"></script>
+  <script src="/static/voice.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

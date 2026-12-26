@@ -922,6 +922,12 @@ form input:focus, form select:focus {
   color: #fff;
 }
 .chat-widget-sub { font-size: 11px; color: #d0d5dd; }
+.chat-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.chat-icon-btn,
 .chat-close-btn {
   background: rgba(255, 255, 255, 0.12);
   color: #fff;
@@ -933,7 +939,51 @@ form input:focus, form select:focus {
   place-items: center;
   cursor: pointer;
 }
+.chat-icon-btn:hover,
 .chat-close-btn:hover { background: rgba(255, 255, 255, 0.24); }
+.chat-icon-btn.active {
+  background: var(--accent);
+  color: #fff;
+}
+.voice-status {
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  background: var(--surface-soft);
+  border-top: 1px solid var(--border);
+}
+.voice-status.listening {
+  color: var(--accent-dark);
+  background: var(--accent-soft);
+}
+.voice-status.error {
+  color: var(--danger);
+  background: var(--danger-bg);
+}
+.voice-mic-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.voice-mic-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent-dark);
+}
+.voice-mic-btn.listening {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  box-shadow: 0 0 0 4px rgba(252, 128, 25, 0.2);
+}
 .messages {
   flex: 1;
   overflow-y: auto;

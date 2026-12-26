@@ -5,10 +5,25 @@ const state = {
   orders: [],
   activeCategory: "",
   activeTab: "home",
+  voiceOutputEnabled: false,
+  isListening: false,
+  recognition: null,
   nameCache: TwiggyTrace.createNameCache(),
 };
 
 const $ = (id) => document.getElementById(id);
+
+const SPEAKER_OFF_SVG =
+  '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">' +
+  '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>' +
+  '<line x1="23" y1="9" x2="17" y2="15"/>' +
+  '<line x1="17" y1="9" x2="23" y2="15"/></svg>';
+
+const SPEAKER_ON_SVG =
+  '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">' +
+  '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>' +
+  '<path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>' +
+  '<path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
 
 const STAR_SVG =
   '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true">' +
@@ -530,7 +545,122 @@ function openChat() {
   $("chat-text").focus();
 }
 
+function setVoiceStatus(text, kind = "") {
+  const el = $("voice-status");
+  if (!el) return;
+  if (!text) {
+    el.textContent = "";
+    el.className = "voice-status hidden";
+    return;
+  }
+  el.textContent = text;
+  el.className = kind ? `voice-status ${kind}` : "voice-status";
+}
+
+function setListeningUI(active) {
+  state.isListening = Boolean(active);
+  const micBtn = $("voice-mic-btn");
+  if (!micBtn) return;
+  micBtn.classList.toggle("listening", state.isListening);
+  micBtn.setAttribute("aria-pressed", state.isListening ? "true" : "false");
+  micBtn.setAttribute("aria-label", state.isListening ? "Stop voice input" : "Start voice input");
+  micBtn.title = state.isListening ? "Stop listening" : "Start voice input";
+}
+
+function stopListening() {
+  if (state.recognition) {
+    try {
+      state.recognition.stop();
+    } catch (_err) {
+      // Ignore if already stopped
+    }
+  }
+  setListeningUI(false);
+}
+
+function initVoiceControls() {
+  const micBtn = $("voice-mic-btn");
+  const speakerBtn = $("voice-speaker-toggle");
+  const support = TwiggyVoice.getVoiceSupport(window);
+  const note = TwiggyVoice.getSupportNote(support);
+
+  if (!support.recognition && micBtn) {
+    micBtn.classList.add("hidden");
+  }
+  if (!support.synthesis && speakerBtn) {
+    speakerBtn.classList.add("hidden");
+  }
+  if (note) {
+    setVoiceStatus(note);
+  }
+
+  if (speakerBtn && support.synthesis) {
+    speakerBtn.onclick = () => {
+      state.voiceOutputEnabled = !state.voiceOutputEnabled;
+      speakerBtn.classList.toggle("active", state.voiceOutputEnabled);
+      speakerBtn.setAttribute("aria-pressed", state.voiceOutputEnabled ? "true" : "false");
+      speakerBtn.title = state.voiceOutputEnabled
+        ? "Read replies aloud (on)"
+        : "Read replies aloud (off)";
+      speakerBtn.innerHTML = state.voiceOutputEnabled ? SPEAKER_ON_SVG : SPEAKER_OFF_SVG;
+      if (!state.voiceOutputEnabled && window.speechSynthesis && typeof window.speechSynthesis.cancel === "function") {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }
+
+  if (micBtn && support.recognition) {
+    const RecognitionCtor = TwiggyVoice.getRecognitionCtor(window);
+    micBtn.onclick = () => {
+      if (state.isListening) {
+        stopListening();
+        setVoiceStatus("Stopped listening. Edit the text if needed, then press Send.");
+        return;
+      }
+      if (!support.secureContext) {
+        setVoiceStatus(TwiggyVoice.getMicErrorMessage("insecure-context"), "error");
+        return;
+      }
+      const recognition = new RecognitionCtor();
+      recognition.lang = "en-IN";
+      recognition.interimResults = false;
+      recognition.continuous = false;
+      state.recognition = recognition;
+
+      recognition.onstart = () => {
+        setListeningUI(true);
+        setVoiceStatus("Listening... click the mic again to stop.", "listening");
+      };
+      recognition.onresult = (event) => {
+        const result = event && event.results && event.results[0];
+        const transcript = result && result[0] ? result[0].transcript : "";
+        if (transcript) {
+          const input = $("chat-text");
+          input.value = TwiggyVoice.mergeTranscript(input.value, transcript);
+          input.focus();
+          setVoiceStatus("Transcript added. Edit if needed, then press Send.");
+        }
+      };
+      recognition.onerror = (event) => {
+        setListeningUI(false);
+        setVoiceStatus(TwiggyVoice.getMicErrorMessage(event && event.error), "error");
+      };
+      recognition.onend = () => {
+        setListeningUI(false);
+      };
+
+      try {
+        recognition.start();
+      } catch (_err) {
+        setListeningUI(false);
+        setVoiceStatus(TwiggyVoice.getMicErrorMessage("unknown"), "error");
+      }
+    };
+  }
+}
+
 function closeChat() {
+  stopListening();
   $("chat-widget").classList.add("hidden");
 }
 
@@ -1005,6 +1135,7 @@ $("chat-form").onsubmit = async (e) => {
         appendMessage("assistant", evt.content);
         state.history.push({ role: "user", content: text });
         state.history.push({ role: "assistant", content: evt.content });
+        TwiggyVoice.speakReplyIfEnabled(window, state.voiceOutputEnabled, evt.type, evt.content);
       } else if (evt.type === "done") {
         if (evt.cart) renderCart(evt.cart);
         const ordRes = await fetch("/api/orders", { headers: authHeaders() });
@@ -1015,6 +1146,8 @@ $("chat-form").onsubmit = async (e) => {
     }
   }
 };
+
+initVoiceControls();
 
 if (state.token) {
   loadWorkspace();
