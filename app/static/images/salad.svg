@@ -1,6 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" width="600" height="400">
-  <rect width="600" height="400" rx="24" fill="#DCFCE7"/>
-  <circle cx="300" cy="175" r="92" fill="#16A34A" opacity="0.14"/>
-  <text x="300" y="205" font-size="96" text-anchor="middle">🥗</text>
-  <text x="300" y="318" font-family="system-ui, -apple-system, sans-serif" font-size="30" font-weight="600" fill="#16A34A" text-anchor="middle">Healthy Bowls</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <rect width="200" height="200" fill="#DCFCE7"/>
+  <circle cx="100" cy="100" r="82" fill="#BBF7D0"/>
+  <path d="M40 108 A60 52 0 0 0 160 108 Z" fill="#F8FAFC" stroke="#D1D5DB" stroke-width="4"/>
+  <ellipse cx="100" cy="102" rx="56" ry="24" fill="#22C55E"/>
+  <circle cx="76" cy="96" r="14" fill="#16A34A"/>
+  <circle cx="122" cy="94" r="14" fill="#15803D"/>
+  <circle cx="96" cy="86" r="12" fill="#EF4444"/>
+  <circle cx="118" cy="106" r="10" fill="#FACC15"/>
+  <circle cx="82" cy="108" r="9" fill="#FB923C"/>
+  <circle cx="100" cy="100" r="4" fill="#FEF08A"/>
 </svg>

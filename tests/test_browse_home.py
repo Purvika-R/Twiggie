@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 from pathlib import Path
 
@@ -11,10 +12,20 @@ from tests.conftest import auth_header, make_user_token
 
 ROOT = Path(__file__).resolve().parent.parent
 STATIC_DIR = ROOT / "app" / "static"
+IMAGES_DIR = STATIC_DIR / "images"
 BROWSE_JS = STATIC_DIR / "browse.js"
 APP_JS = STATIC_DIR / "app.js"
 INDEX_HTML = STATIC_DIR / "index.html"
 STYLES_CSS = STATIC_DIR / "styles.css"
+
+EMOJI_PATTERN = re.compile(
+    "["
+    "\U0001F300-\U0001FAFF"
+    "\u2600-\u26FF"
+    "\u2700-\u27BF"
+    "\u2300-\u23FF"
+    "]"
+)
 
 
 def _run_browse_script(js_body: str) -> dict:
@@ -147,3 +158,102 @@ def test_floating_button_opens_chat_and_hides_bubble_after_first_open():
     assert "@media (max-width: 768px)" in css
     assert ".genie-help-bubble { display: none !important; }" in css
     assert "height: 100vh;" in css
+
+
+def test_no_emoji_on_home_screen_or_category_images():
+    for path in (INDEX_HTML, APP_JS, BROWSE_JS):
+        text = path.read_text(encoding="utf-8")
+        hits = EMOJI_PATTERN.findall(text)
+        assert not hits, f"Unexpected emoji in {path.name}: {hits}"
+
+    svg_files = list(IMAGES_DIR.glob("*.svg"))
+    assert len(svg_files) >= 11
+    for svg in svg_files:
+        text = svg.read_text(encoding="utf-8")
+        hits = EMOJI_PATTERN.findall(text)
+        assert not hits, f"Unexpected emoji in {svg.name}: {hits}"
+
+
+def test_home_layout_bottom_nav_and_profile_menu():
+    html = INDEX_HTML.read_text(encoding="utf-8")
+    for required in (
+        "Eat what makes you happy",
+        "Offers for you",
+        "Order again",
+        "Restaurants near you",
+        'id="bottom-nav"',
+        'id="nav-home"',
+        'id="nav-search"',
+        'id="nav-orders"',
+        'id="nav-account"',
+        'id="profile-drawer"',
+        "Track your order",
+        "Offers",
+        "Address",
+        "Diet and allergens",
+        "Order history",
+        "Settings",
+        "Log out",
+        'id="pf-diet"',
+        'id="pf-allergens"',
+    ):
+        assert required in html, f"Missing {required!r} in index.html"
+
+    out = _run_browse_script(
+        """
+        console.log(JSON.stringify({
+          vegCats: B.getVisibleCategories("veg").map((c) => c.id),
+          nonvegCats: B.getVisibleCategories("nonveg").map((c) => c.id),
+          restDosa: B.getRestaurantImagePath({ cuisine: "South Indian", name: "Dosa Plaza" }, []),
+          restFallback: B.getRestaurantImagePath({ cuisine: "Fusion", name: "House 42" }, []),
+          offerCount: B.TWIGGY_OFFERS.length,
+        }));
+        """
+    )
+    assert "chicken" not in out["vegCats"]
+    assert "seafood" not in out["vegCats"]
+    assert "chicken" in out["nonvegCats"]
+    assert out["restDosa"] == "/static/images/dosa.svg"
+    assert out["restFallback"] == "/static/images/placeholder.svg"
+    assert out["offerCount"] >= 2
+
+    css = STYLES_CSS.read_text(encoding="utf-8")
+    assert "border-radius: 50%;" in css
+    assert ".restaurant-card.is-closed" in css
+    assert "--accent: #fc8019;" in css
+
+
+def test_reorder_button_adds_same_cart_line_as_chat(client):
+    token_api, _user_api = make_user_token(client, diet="veg", allergens=[], city="Bengaluru")
+    _token_mcp, user_mcp = make_user_token(client, diet="veg", allergens=[], city="Bengaluru")
+
+    out = _run_browse_script(
+        """
+        const order = {
+          id: "ORD-1",
+          restaurant_id: "R001",
+          restaurant_name: "Udupi Garden",
+          items: [{ dish_id: "D0001", dish_name: "Masala Dosa", quantity: 2 }],
+        };
+        console.log(JSON.stringify({ reorderItems: B.buildReorderItems(order) }));
+        """
+    )
+    item = out["reorderItems"][0]
+
+    api_res = client.post(
+        "/api/cart/items",
+        headers=auth_header(token_api),
+        json={"dish_id": item["dish_id"], "quantity": item["quantity"]},
+    )
+    assert api_res.status_code == 200, api_res.text
+    api_cart = api_res.json()
+
+    mcp_cart = invoke_tool_for_user(
+        user_mcp["id"],
+        "add_to_cart",
+        {"dish_id": item["dish_id"], "quantity": item["quantity"]},
+    )
+    assert mcp_cart["ok"] is True
+
+    assert api_cart["items"][0] == mcp_cart["items"][0]
+    assert api_cart["total_amount"] == mcp_cart["total_amount"]

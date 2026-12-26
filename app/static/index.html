@@ -3,19 +3,23 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Twiggy Genie — AI Food Ordering</title>
+  <title>Twiggy Genie — Safe Food Ordering</title>
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
-  <header class="topbar">
+  <!-- Auth screen header -->
+  <header id="auth-topbar" class="auth-topbar">
     <div class="brand">
-      <span class="logo">⚡</span>
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/>
+        </svg>
+      </span>
       <div>
         <h1>Twiggy Genie</h1>
-        <p class="subtitle">Safe, MCP-powered food ordering across 6 cities</p>
+        <p class="subtitle">Safe, diet-aware food ordering across 6 cities</p>
       </div>
     </div>
-    <div id="user-badge" class="user-badge hidden"></div>
   </header>
 
   <main id="auth-view" class="auth-card">
@@ -27,7 +31,7 @@
     <form id="login-form">
       <label>Email <input type="email" id="login-email" required placeholder="you@example.com" /></label>
       <label>Password <input type="password" id="login-password" required placeholder="••••••" /></label>
-      <button type="submit" class="btn-primary">Log in</button>
+      <button type="submit" class="btn-primary btn-full">Log in</button>
     </form>
 
     <form id="signup-form" class="hidden">
@@ -59,61 +63,294 @@
         <label>Allergens (comma-separated) <input type="text" id="su-allergens" placeholder="peanut, dairy" /></label>
         <label>Default Budget (₹) <input type="number" id="su-budget" value="500" min="50" /></label>
       </div>
-      <button type="submit" class="btn-primary">Create account</button>
+      <button type="submit" class="btn-primary btn-full">Create account</button>
     </form>
     <p id="auth-error" class="error hidden"></p>
   </main>
 
-  <main id="app-view" class="layout hidden">
-    <section class="browse-panel">
-      <div class="browse-header">
+  <main id="app-view" class="app-shell hidden">
+    <!-- App Header: Location line, Search bar, Profile icon -->
+    <header class="home-header">
+      <div class="header-top">
+        <button id="header-location-btn" class="location-btn" type="button" aria-label="Change delivery address">
+          <span class="location-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/>
+              <circle cx="12" cy="10" r="3"/>
+            </svg>
+          </span>
+          <span class="location-text">
+            <span id="header-city" class="location-city">Loading...</span>
+            <span id="header-address" class="location-address">Set your delivery address</span>
+          </span>
+          <span class="location-chevron" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m6 9 6 6 6-6"/>
+            </svg>
+          </span>
+        </button>
+
+        <button id="profile-menu-btn" class="icon-circle-btn" type="button" aria-label="Open profile menu">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+            <circle cx="12" cy="7" r="4"/>
+          </svg>
+        </button>
+      </div>
+
+      <form id="browse-search-form" class="search-bar" role="search">
+        <span class="search-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"/>
+            <path d="m21 21-4.3-4.3"/>
+          </svg>
+        </span>
+        <input id="browse-search-input" type="search" placeholder="Search dishes or restaurants..." autocomplete="off" />
+        <button id="search-clear-btn" class="search-clear hidden" type="button" aria-label="Clear search">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <path d="M18 6 6 18M6 6l12 12"/>
+          </svg>
+        </button>
+      </form>
+
+      <div id="user-badge" class="safety-chip hidden"></div>
+    </header>
+
+    <!-- HOME TAB VIEW -->
+    <div id="home-tab-view" class="tab-view">
+      <!-- Eat what makes you happy -->
+      <section class="home-section" aria-labelledby="categories-heading">
+        <div class="section-head">
+          <h2 id="categories-heading">Eat what makes you happy</h2>
+          <button id="category-reset-btn" class="btn-link hidden" type="button">Show all</button>
+        </div>
+        <div id="category-row" class="category-row" role="list"></div>
+      </section>
+
+      <!-- Offers banner carousel -->
+      <section id="offers-section" class="home-section" aria-labelledby="offers-heading">
+        <div class="section-head">
+          <h2 id="offers-heading">Offers for you</h2>
+        </div>
+        <div id="offers-carousel" class="offers-carousel"></div>
+        <div id="offers-dots" class="offers-dots" aria-hidden="true"></div>
+      </section>
+
+      <!-- Order again -->
+      <section id="order-again-section" class="home-section" aria-labelledby="order-again-heading">
+        <div class="section-head">
+          <h2 id="order-again-heading">Order again</h2>
+          <button id="order-again-view-all" class="btn-link" type="button">Orders</button>
+        </div>
+        <div id="order-again-row" class="order-again-row"></div>
+      </section>
+
+      <!-- Restaurants near you -->
+      <section class="home-section" aria-labelledby="browse-title">
+        <div class="section-head">
+          <div>
+            <h2 id="browse-title">Restaurants near you</h2>
+            <p id="browse-subtitle" class="muted">Safe dishes matched to your diet &amp; allergens</p>
+          </div>
+        </div>
+        <div id="browse-status" class="status-note hidden"></div>
+        <div id="restaurant-grid" class="restaurant-grid"></div>
+      </section>
+    </div>
+
+    <!-- ORDERS & CART TAB VIEW -->
+    <div id="orders-tab-view" class="tab-view hidden">
+      <section class="home-section">
+        <div class="card">
+          <div class="card-head">
+            <h2>Your Cart</h2>
+            <button id="clear-cart-btn" class="btn-link" type="button">Clear</button>
+          </div>
+          <div id="cart-items" class="cart-list"><p class="muted">Cart is empty.</p></div>
+          <div id="cart-summary" class="cart-summary hidden"></div>
+          <button id="preview-btn" class="btn-primary btn-full hidden" type="button">Preview Order</button>
+        </div>
+      </section>
+
+      <section class="home-section">
+        <div class="card">
+          <div class="card-head">
+            <h2>Order History &amp; Live Tracking</h2>
+            <button id="refresh-orders-btn" class="btn-link" type="button">Refresh</button>
+          </div>
+          <div id="orders-list" class="orders-list"><p class="muted">No orders yet.</p></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Compact floating cart strip (when cart has items on Home view) -->
+    <button id="cart-bar" class="cart-bar hidden" type="button">
+      <span id="cart-bar-text">1 item</span>
+      <span class="cart-bar-cta">View Cart</span>
+    </button>
+
+    <!-- Slide-out Profile Menu -->
+    <div id="profile-backdrop" class="drawer-backdrop hidden" aria-hidden="true"></div>
+    <aside id="profile-drawer" class="profile-drawer hidden" aria-label="Profile menu">
+      <div class="drawer-head">
         <div>
-          <h2 id="browse-title">Open Restaurants</h2>
-          <p id="browse-subtitle" class="muted">Showing dishes safe for your diet &amp; allergens</p>
+          <strong id="drawer-user-name">Account</strong>
+          <div id="drawer-user-email" class="drawer-sub"></div>
         </div>
-        <form id="browse-search-form" class="browse-search">
-          <input id="browse-search-input" type="search" placeholder="Search dishes or restaurants..." autocomplete="off" />
-          <button type="submit" class="btn-primary">Search</button>
-        </form>
-      </div>
-      <div id="browse-status" class="muted hidden"></div>
-      <div id="restaurant-grid" class="restaurant-grid"></div>
-    </section>
-
-    <aside class="side-panel">
-      <div class="card">
-        <div class="card-head">
-          <h2>Your Cart</h2>
-          <button id="clear-cart-btn" class="btn-link" type="button">Clear</button>
-        </div>
-        <div id="cart-items" class="cart-list"><p class="muted">Cart is empty.</p></div>
-        <div id="cart-summary" class="cart-summary hidden"></div>
-        <button id="preview-btn" class="btn-secondary hidden" type="button">Preview Order</button>
+        <button id="profile-close-btn" class="icon-circle-btn" type="button" aria-label="Close profile menu">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <path d="M18 6 6 18M6 6l12 12"/>
+          </svg>
+        </button>
       </div>
 
-      <div class="card">
-        <div class="card-head">
-          <h2>Live Orders</h2>
-          <button id="refresh-orders-btn" class="btn-link" type="button">Refresh</button>
-        </div>
-        <div id="orders-list" class="orders-list"><p class="muted">No orders yet.</p></div>
-      </div>
+      <nav class="drawer-menu" aria-label="Account navigation">
+        <button id="menu-track-order" class="drawer-item" type="button">
+          <span class="drawer-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+            </svg>
+          </span>
+          <span>Track your order</span>
+        </button>
 
-      <div class="card">
-        <h2>Profile &amp; Safety</h2>
+        <button id="menu-offers" class="drawer-item" type="button">
+          <span class="drawer-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20.59 13.41 11 3H4v7l9.59 9.59a2 2 0 0 0 2.82 0l4.18-4.18a2 2 0 0 0 0-2.82Z"/><circle cx="7.5" cy="7.5" r="1.5"/>
+            </svg>
+          </span>
+          <span>Offers</span>
+        </button>
+
+        <button id="menu-address" class="drawer-item" type="button">
+          <span class="drawer-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
+            </svg>
+          </span>
+          <span>Address</span>
+        </button>
+
+        <button id="menu-diet" class="drawer-item" type="button">
+          <span class="drawer-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            </svg>
+          </span>
+          <span>Diet and allergens</span>
+        </button>
+
+        <button id="menu-history" class="drawer-item" type="button">
+          <span class="drawer-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>
+            </svg>
+          </span>
+          <span>Order history</span>
+        </button>
+
+        <button id="menu-settings" class="drawer-item" type="button">
+          <span class="drawer-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            </svg>
+          </span>
+          <span>Settings</span>
+        </button>
+
+        <button id="logout-btn" class="drawer-item danger" type="button">
+          <span class="drawer-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>
+            </svg>
+          </span>
+          <span>Log out</span>
+        </button>
+      </nav>
+
+      <!-- Existing profile summary -->
+      <div id="drawer-profile-panel" class="drawer-panel">
+        <h3 class="drawer-panel-title">Profile &amp; Safety</h3>
         <div id="profile-summary" class="profile-summary"></div>
-        <button id="logout-btn" class="btn-link danger" type="button">Log out</button>
       </div>
+
+      <!-- Editable Address panel -->
+      <form id="profile-address-form" class="drawer-panel hidden">
+        <h3 class="drawer-panel-title">Delivery Address</h3>
+        <label>City
+          <select id="pf-city">
+            <option>Bengaluru</option>
+            <option>Mumbai</option>
+            <option>Delhi</option>
+            <option>Hyderabad</option>
+            <option>Chennai</option>
+            <option>Pune</option>
+          </select>
+        </label>
+        <label>Address <input type="text" id="pf-address" required placeholder="Indiranagar 100ft Rd, Bengaluru" /></label>
+        <button type="submit" class="btn-primary btn-full">Save address</button>
+        <p id="pf-address-status" class="form-status hidden"></p>
+      </form>
+
+      <!-- Editable Diet & Allergens panel (existing profile fields) -->
+      <form id="profile-diet-form" class="drawer-panel hidden">
+        <h3 class="drawer-panel-title">Diet and allergens</h3>
+        <label>Diet
+          <select id="pf-diet">
+            <option value="veg">Veg</option>
+            <option value="jain">Jain</option>
+            <option value="eggetarian">Eggetarian</option>
+            <option value="nonveg">Non-veg</option>
+          </select>
+        </label>
+        <label>Allergens (comma-separated) <input type="text" id="pf-allergens" placeholder="peanut, dairy" /></label>
+        <label>Default Budget (₹) <input type="number" id="pf-budget" min="50" value="500" /></label>
+        <button type="submit" class="btn-primary btn-full">Save preferences</button>
+        <p id="pf-diet-status" class="form-status hidden"></p>
+      </form>
     </aside>
+
+    <!-- Fixed Bottom Navigation -->
+    <nav id="bottom-nav" class="bottom-nav" aria-label="Primary navigation">
+      <button id="nav-home" class="nav-item active" type="button">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10h14V10"/>
+        </svg>
+        <span>Home</span>
+      </button>
+      <button id="nav-search" class="nav-item" type="button">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+        </svg>
+        <span>Search</span>
+      </button>
+      <button id="nav-orders" class="nav-item" type="button">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>
+        </svg>
+        <span>Orders</span>
+      </button>
+      <button id="nav-account" class="nav-item" type="button">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
+        </svg>
+        <span>Account</span>
+      </button>
+    </nav>
 
     <!-- Floating Genie chat drawer (full screen on mobile) -->
     <section id="chat-widget" class="chat-widget hidden" aria-label="Twiggy Genie chat">
       <div class="chat-widget-head">
         <div>
-          <strong>⚡ Twiggy Genie</strong>
+          <strong>Twiggy Genie</strong>
           <div class="chat-widget-sub">Safe ordering assistant</div>
         </div>
-        <button id="chat-close-btn" class="chat-close-btn" type="button" aria-label="Close chat">✕</button>
+        <button id="chat-close-btn" class="chat-close-btn" type="button" aria-label="Close chat">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+            <path d="M18 6 6 18M6 6l12 12"/>
+          </svg>
+        </button>
       </div>
       <div id="messages" class="messages">
         <div class="msg assistant">
@@ -128,10 +365,14 @@
       </form>
     </section>
 
-    <!-- Floating Genie assistant button & first-visit bubble -->
+    <!-- Floating Genie assistant button & first-visit bubble (bottom-right, above nav bar) -->
     <div id="genie-fab-wrap" class="genie-fab-wrap">
       <button id="genie-help-bubble" class="genie-help-bubble" type="button">Need help ordering?</button>
-      <button id="genie-fab" class="genie-fab" type="button" aria-label="Open Genie chat">⚡</button>
+      <button id="genie-fab" class="genie-fab" type="button" aria-label="Open Genie chat">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        </svg>
+      </button>
     </div>
   </main>
 

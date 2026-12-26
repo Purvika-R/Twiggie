@@ -1,6 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" width="600" height="400">
-  <rect width="600" height="400" rx="24" fill="#FDE68A"/>
-  <circle cx="300" cy="175" r="92" fill="#92400E" opacity="0.14"/>
-  <text x="300" y="205" font-size="96" text-anchor="middle">🍛</text>
-  <text x="300" y="318" font-family="system-ui, -apple-system, sans-serif" font-size="30" font-weight="600" fill="#92400E" text-anchor="middle">Curry &amp; Thali</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <rect width="200" height="200" fill="#FDE68A"/>
+  <circle cx="100" cy="100" r="82" fill="#FCD34D"/>
+  <circle cx="100" cy="100" r="64" fill="#FFFFFF" stroke="#E5E7EB" stroke-width="4"/>
+  <circle cx="100" cy="100" r="46" fill="#92400E"/>
+  <circle cx="100" cy="100" r="38" fill="#D97706"/>
+  <path d="M72 96 Q100 82 128 96" fill="none" stroke="#FEF3C7" stroke-width="4" stroke-linecap="round" opacity="0.8"/>
+  <circle cx="88" cy="108" r="5" fill="#16A34A"/>
+  <circle cx="112" cy="110" r="4" fill="#16A34A"/>
+  <circle cx="100" cy="84" r="3.5" fill="#FEF3C7"/>
 </svg>

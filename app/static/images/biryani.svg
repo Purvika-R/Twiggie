@@ -1,6 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" width="600" height="400">
-  <rect width="600" height="400" rx="24" fill="#FEF3C7"/>
-  <circle cx="300" cy="175" r="92" fill="#B45309" opacity="0.14"/>
-  <text x="300" y="205" font-size="96" text-anchor="middle">🍚</text>
-  <text x="300" y="318" font-family="system-ui, -apple-system, sans-serif" font-size="30" font-weight="600" fill="#B45309" text-anchor="middle">Biryani &amp; Rice</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <rect width="200" height="200" fill="#FEF3C7"/>
+  <circle cx="100" cy="100" r="82" fill="#FDE68A"/>
+  <path d="M40 108 A60 52 0 0 0 160 108 Z" fill="#7C2D12"/>
+  <ellipse cx="100" cy="104" rx="60" ry="20" fill="#F59E0B"/>
+  <ellipse cx="100" cy="101" rx="52" ry="15" fill="#FDE68A"/>
+  <ellipse cx="86" cy="98" rx="14" ry="5" fill="#B45309" opacity="0.7"/>
+  <ellipse cx="116" cy="102" rx="12" ry="5" fill="#D97706" opacity="0.75"/>
+  <ellipse cx="102" cy="92" rx="10" ry="4" fill="#FFFFFF" opacity="0.8"/>
+  <circle cx="78" cy="96" r="3" fill="#16A34A"/>
+  <circle cx="124" cy="95" r="3" fill="#16A34A"/>
+  <circle cx="104" cy="106" r="3" fill="#16A34A"/>
+  <path d="M84 72 Q80 60 88 52" fill="none" stroke="#92400E" stroke-width="3" stroke-linecap="round" opacity="0.5"/>
+  <path d="M104 68 Q100 56 108 48" fill="none" stroke="#92400E" stroke-width="3" stroke-linecap="round" opacity="0.5"/>
 </svg>

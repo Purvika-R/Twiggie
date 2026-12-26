@@ -1,6 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400" width="600" height="400">
-  <rect width="600" height="400" rx="24" fill="#FFE4E6"/>
-  <circle cx="300" cy="175" r="92" fill="#E11D48" opacity="0.14"/>
-  <text x="300" y="205" font-size="96" text-anchor="middle">🍜</text>
-  <text x="300" y="318" font-family="system-ui, -apple-system, sans-serif" font-size="30" font-weight="600" fill="#E11D48" text-anchor="middle">Indo-Chinese</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <rect width="200" height="200" fill="#FFE4E6"/>
+  <circle cx="100" cy="100" r="82" fill="#FECDD3"/>
+  <path d="M40 108 A60 50 0 0 0 160 108 Z" fill="#E11D48"/>
+  <ellipse cx="100" cy="104" rx="56" ry="18" fill="#FDE68A"/>
+  <path d="M56 102 Q78 88 100 102 T144 102" fill="none" stroke="#D97706" stroke-width="5" stroke-linecap="round"/>
+  <path d="M62 110 Q84 96 106 110 T140 108" fill="none" stroke="#F59E0B" stroke-width="4" stroke-linecap="round"/>
+  <line x1="108" y1="90" x2="148" y2="54" stroke="#78350F" stroke-width="5" stroke-linecap="round"/>
+  <line x1="94" y1="90" x2="132" y2="48" stroke="#92400E" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="78" cy="96" r="4" fill="#16A34A"/>
+  <circle cx="118" cy="102" r="4" fill="#DC2626"/>
 </svg>

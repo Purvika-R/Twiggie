@@ -2,10 +2,17 @@ const state = {
   token: localStorage.getItem("twiggy_token") || "",
   user: null,
   history: [],
+  orders: [],
+  activeCategory: "",
+  activeTab: "home",
   nameCache: TwiggyTrace.createNameCache(),
 };
 
 const $ = (id) => document.getElementById(id);
+
+const STAR_SVG =
+  '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true">' +
+  '<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>';
 
 function authHeaders() {
   return {
@@ -78,8 +85,78 @@ function updateTraceCard(entry, result) {
   $("messages").scrollTop = $("messages").scrollHeight;
 }
 
+async function addDishToCart(dishId, quantity = 1) {
+  const res = await fetch("/api/cart/items", {
+    method: "POST",
+    headers: authHeaders(),
+    body: JSON.stringify({ dish_id: dishId, quantity }),
+  });
+  const data = await res.json();
+  return { ok: res.ok, data };
+}
+
+async function reorderPastOrder(order, btn) {
+  const items = TwiggyBrowse.buildReorderItems(order);
+  if (items.length === 0) return;
+
+  const originalText = btn ? btn.textContent : "Reorder";
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Adding...";
+  }
+
+  let lastCart = null;
+  let errorMsg = "";
+  for (const item of items) {
+    const { ok, data } = await addDishToCart(item.dish_id, item.quantity);
+    if (ok) {
+      lastCart = data;
+    } else {
+      errorMsg = data?.detail?.message || data?.detail || `Could not add ${item.dish_name}`;
+      break;
+    }
+  }
+
+  if (lastCart) {
+    renderCart(lastCart);
+  }
+  if (errorMsg) {
+    if (btn) {
+      btn.textContent = originalText;
+      btn.disabled = false;
+    }
+    alert(errorMsg);
+    return;
+  }
+
+  if (btn) {
+    btn.textContent = "Added";
+    setTimeout(() => {
+      btn.textContent = originalText;
+      btn.disabled = false;
+    }, 1000);
+  }
+}
+
+function updateCartBar(cart) {
+  const bar = $("cart-bar");
+  const text = $("cart-bar-text");
+  if (!bar || !text) return;
+
+  const hasItems = cart && Array.isArray(cart.items) && cart.items.length > 0;
+  if (!hasItems || state.activeTab !== "home") {
+    bar.classList.add("hidden");
+    return;
+  }
+  const totalQty = cart.items.reduce((sum, item) => sum + (Number(item.quantity) || 1), 0);
+  const label = totalQty === 1 ? "1 item" : `${totalQty} items`;
+  text.textContent = `${label} · ₹${cart.total_amount}`;
+  bar.classList.remove("hidden");
+}
+
 function renderCart(cart) {
   TwiggyTrace.recordNamesFromResult(cart, state.nameCache);
+  state.lastCart = cart;
   const list = $("cart-items");
   const summary = $("cart-summary");
   const previewBtn = $("preview-btn");
@@ -87,6 +164,7 @@ function renderCart(cart) {
     list.innerHTML = `<p class="muted">Cart is empty.</p>`;
     summary.classList.add("hidden");
     previewBtn.classList.add("hidden");
+    updateCartBar(cart);
     return;
   }
   list.innerHTML = "";
@@ -120,46 +198,319 @@ function renderCart(cart) {
     row.appendChild(totalEl);
     list.appendChild(row);
   }
-  const hv = cart.requires_high_value_confirm ? " · ⚠ >₹2000 confirm required" : "";
+  const hv = cart.requires_high_value_confirm ? " · High-value confirm required (>₹2000)" : "";
   summary.textContent = `Total: ₹${cart.total_amount} · ETA ~${cart.eta_minutes} min${hv}`;
   summary.classList.remove("hidden");
   previewBtn.classList.remove("hidden");
+  updateCartBar(cart);
+}
+
+function renderOrderAgain(orders) {
+  const row = $("order-again-row");
+  if (!row) return;
+  row.innerHTML = "";
+
+  if (!orders || orders.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "empty-inline";
+    empty.textContent = "Your past orders will appear here for quick one-tap reordering.";
+    row.appendChild(empty);
+    return;
+  }
+
+  for (const order of orders.slice(0, 6)) {
+    const items = TwiggyBrowse.buildReorderItems(order);
+    const firstDishName = items[0]?.dish_name || order.restaurant_name || "";
+
+    const card = document.createElement("article");
+    card.className = "order-again-card";
+
+    const top = document.createElement("div");
+    top.className = "order-again-top";
+
+    const img = document.createElement("img");
+    img.className = "order-again-thumb";
+    img.loading = "lazy";
+    img.src = TwiggyBrowse.getDishImagePath(firstDishName);
+    img.alt = firstDishName || "Past order";
+
+    const info = document.createElement("div");
+    info.className = "order-again-info";
+
+    const restName = document.createElement("div");
+    restName.className = "order-again-rest";
+    restName.textContent = order.restaurant_name || order.restaurant_id;
+
+    const itemSummary = document.createElement("div");
+    itemSummary.className = "order-again-items";
+    itemSummary.textContent = items
+      .map((i) => `${i.quantity}× ${i.dish_name}`)
+      .join(", ");
+
+    info.appendChild(restName);
+    info.appendChild(itemSummary);
+    top.appendChild(img);
+    top.appendChild(info);
+
+    const foot = document.createElement("div");
+    foot.className = "order-again-foot";
+
+    const price = document.createElement("span");
+    price.className = "order-again-price";
+    price.textContent = `₹${order.total_amount}`;
+
+    const reorderBtn = document.createElement("button");
+    reorderBtn.type = "button";
+    reorderBtn.className = "btn-reorder";
+    reorderBtn.textContent = "Reorder";
+    reorderBtn.onclick = () => reorderPastOrder(order, reorderBtn);
+
+    foot.appendChild(price);
+    foot.appendChild(reorderBtn);
+
+    card.appendChild(top);
+    card.appendChild(foot);
+    row.appendChild(card);
+  }
 }
 
 function renderOrders(orders) {
+  state.orders = Array.isArray(orders) ? orders : [];
+  renderOrderAgain(state.orders);
+
   const el = $("orders-list");
-  if (!orders || orders.length === 0) {
+  if (!el) return;
+  if (state.orders.length === 0) {
     el.innerHTML = `<p class="muted">No orders yet.</p>`;
     return;
   }
-  el.innerHTML = orders
-    .slice(0, 5)
-    .map(
-      (o) => `
-      <div class="order-card">
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <strong>${o.id}</strong>
-          <span class="order-status">${o.status}</span>
-        </div>
-        <div>₹${o.total_amount} · ETA ${o.eta_minutes}m · ${o.restaurant_name || o.restaurant_id}</div>
-      </div>`
-    )
-    .join("");
+
+  el.innerHTML = "";
+  for (const o of state.orders.slice(0, 10)) {
+    const card = document.createElement("div");
+    card.className = "order-card";
+
+    const head = document.createElement("div");
+    head.className = "order-card-head";
+
+    const idEl = document.createElement("strong");
+    idEl.textContent = o.id;
+
+    const status = document.createElement("span");
+    status.className = "order-status";
+    status.textContent = o.status;
+
+    head.appendChild(idEl);
+    head.appendChild(status);
+
+    const meta = document.createElement("div");
+    meta.className = "muted";
+    meta.textContent = `${o.restaurant_name || o.restaurant_id} · ₹${o.total_amount} · ETA ${o.eta_minutes}m`;
+
+    const foot = document.createElement("div");
+    foot.className = "order-card-foot";
+
+    const itemText = document.createElement("span");
+    itemText.className = "muted";
+    itemText.textContent = TwiggyBrowse.buildReorderItems(o)
+      .map((i) => `${i.quantity}× ${i.dish_name}`)
+      .join(", ");
+
+    const reorderBtn = document.createElement("button");
+    reorderBtn.type = "button";
+    reorderBtn.className = "btn-reorder";
+    reorderBtn.textContent = "Reorder";
+    reorderBtn.onclick = () => reorderPastOrder(o, reorderBtn);
+
+    foot.appendChild(itemText);
+    foot.appendChild(reorderBtn);
+
+    card.appendChild(head);
+    card.appendChild(meta);
+    card.appendChild(foot);
+    el.appendChild(card);
+  }
 }
 
 function renderProfile(user) {
-  $("user-badge").textContent = `${user.city} · ${user.diet}${
-    user.allergens.length ? " · No " + user.allergens.join(", ") : ""
-  }`;
+  const allergyText = user.allergens.length ? ` · No ${user.allergens.join(", ")}` : "";
+  $("header-city").textContent = user.city || "Select city";
+  $("header-address").textContent = user.address || "Add delivery address";
+
+  $("user-badge").textContent = `${user.diet}${allergyText} · Budget ₹${user.default_budget}`;
   $("user-badge").classList.remove("hidden");
-  $("profile-summary").innerHTML = `
-    <div><strong>${user.name}</strong> (${user.email})</div>
-    <div>Diet: <strong>${user.diet}</strong></div>
-    <div>Allergens: <strong>${user.allergens.length ? user.allergens.join(", ") : "None"}</strong></div>
-    <div>City: ${user.city}</div>
-    <div>Address: ${user.address}</div>
-    <div>Budget: ₹${user.default_budget}</div>
-  `;
+
+  $("drawer-user-name").textContent = user.name;
+  $("drawer-user-email").textContent = user.email;
+
+  $("profile-summary").innerHTML = "";
+  const lines = [
+    `Name: ${user.name}`,
+    `Diet: ${user.diet}`,
+    `Allergens: ${user.allergens.length ? user.allergens.join(", ") : "None"}`,
+    `City: ${user.city}`,
+    `Address: ${user.address}`,
+    `Default Budget: ₹${user.default_budget}`,
+  ];
+  for (const line of lines) {
+    const div = document.createElement("div");
+    div.textContent = line;
+    $("profile-summary").appendChild(div);
+  }
+
+  // Pre-fill existing editable profile fields
+  $("pf-city").value = user.city || "Bengaluru";
+  $("pf-address").value = user.address || "";
+  $("pf-diet").value = user.diet || "veg";
+  $("pf-allergens").value = (user.allergens || []).join(", ");
+  $("pf-budget").value = user.default_budget || 500;
+}
+
+function renderCategories() {
+  const row = $("category-row");
+  const resetBtn = $("category-reset-btn");
+  if (!row) return;
+  row.innerHTML = "";
+
+  const categories = TwiggyBrowse.getVisibleCategories(state.user?.diet);
+  if (resetBtn) {
+    if (state.activeCategory) resetBtn.classList.remove("hidden");
+    else resetBtn.classList.add("hidden");
+  }
+
+  for (const cat of categories) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `category-item${state.activeCategory === cat.query ? " active" : ""}`;
+    btn.setAttribute("role", "listitem");
+
+    const wrap = document.createElement("span");
+    wrap.className = "category-img-wrap";
+
+    const img = document.createElement("img");
+    img.className = "category-img";
+    img.loading = "lazy";
+    img.src = cat.image;
+    img.alt = cat.label;
+    wrap.appendChild(img);
+
+    const label = document.createElement("span");
+    label.className = "category-label";
+    label.textContent = cat.label;
+
+    btn.appendChild(wrap);
+    btn.appendChild(label);
+    btn.onclick = async () => {
+      const nextQuery = state.activeCategory === cat.query ? "" : cat.query;
+      state.activeCategory = nextQuery;
+      $("browse-search-input").value = nextQuery;
+      updateSearchClearButton();
+      renderCategories();
+      await loadBrowse(nextQuery);
+    };
+    row.appendChild(btn);
+  }
+}
+
+function renderOffers() {
+  const carousel = $("offers-carousel");
+  const dots = $("offers-dots");
+  if (!carousel || !dots) return;
+
+  carousel.innerHTML = "";
+  dots.innerHTML = "";
+
+  TwiggyBrowse.TWIGGY_OFFERS.forEach((offer, idx) => {
+    const card = document.createElement("article");
+    card.className = `offer-card tone-${offer.tone}`;
+
+    const badge = document.createElement("span");
+    badge.className = "offer-badge";
+    badge.textContent = offer.badge;
+
+    const title = document.createElement("h3");
+    title.className = "offer-title";
+    title.textContent = offer.title;
+
+    const sub = document.createElement("p");
+    sub.className = "offer-subtitle";
+    sub.textContent = offer.subtitle;
+
+    const cta = document.createElement("button");
+    cta.type = "button";
+    cta.className = "offer-cta";
+    cta.textContent = offer.cta;
+    cta.onclick = async () => {
+      state.activeCategory = offer.query;
+      $("browse-search-input").value = offer.query;
+      updateSearchClearButton();
+      renderCategories();
+      await loadBrowse(offer.query);
+      $("browse-title").scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+
+    card.appendChild(badge);
+    card.appendChild(title);
+    card.appendChild(sub);
+    card.appendChild(cta);
+    carousel.appendChild(card);
+
+    const dot = document.createElement("span");
+    dot.className = `offer-dot${idx === 0 ? " active" : ""}`;
+    dots.appendChild(dot);
+  });
+
+  carousel.onscroll = () => {
+    const cards = carousel.querySelectorAll(".offer-card");
+    if (!cards.length) return;
+    const step = cards[0].offsetWidth + 12;
+    const activeIdx = Math.min(cards.length - 1, Math.round(carousel.scrollLeft / step));
+    dots.querySelectorAll(".offer-dot").forEach((d, i) => {
+      d.classList.toggle("active", i === activeIdx);
+    });
+  };
+}
+
+function updateSearchClearButton() {
+  const clearBtn = $("search-clear-btn");
+  if (!clearBtn) return;
+  if ($("browse-search-input").value.trim()) clearBtn.classList.remove("hidden");
+  else clearBtn.classList.add("hidden");
+}
+
+function setActiveTab(tab) {
+  state.activeTab = tab;
+  const isHome = tab === "home";
+  $("home-tab-view").classList.toggle("hidden", !isHome);
+  $("orders-tab-view").classList.toggle("hidden", isHome);
+
+  $("nav-home").classList.toggle("active", isHome);
+  $("nav-search").classList.toggle("active", false);
+  $("nav-orders").classList.toggle("active", !isHome);
+  $("nav-account").classList.toggle("active", false);
+
+  updateCartBar(state.lastCart);
+}
+
+function showDrawerPanel(panelId) {
+  ["drawer-profile-panel", "profile-address-form", "profile-diet-form"].forEach((id) => {
+    $(id).classList.toggle("hidden", id !== panelId);
+  });
+  $("pf-address-status").classList.add("hidden");
+  $("pf-diet-status").classList.add("hidden");
+}
+
+function openProfileDrawer(panelId = "drawer-profile-panel") {
+  showDrawerPanel(panelId);
+  $("profile-backdrop").classList.remove("hidden");
+  $("profile-drawer").classList.remove("hidden");
+  $("nav-account").classList.add("active");
+}
+
+function closeProfileDrawer() {
+  $("profile-backdrop").classList.add("hidden");
+  $("profile-drawer").classList.add("hidden");
+  $("nav-account").classList.remove("active");
 }
 
 function updateHelpBubbleVisibility() {
@@ -184,49 +535,81 @@ function closeChat() {
 }
 
 function renderBrowseGrid(restaurantsWithMenus, city) {
-  $("browse-title").textContent = city ? `Open Restaurants in ${city}` : "Open Restaurants";
+  $("browse-title").textContent = city ? `Restaurants near you in ${city}` : "Restaurants near you";
   const grid = $("restaurant-grid");
   const statusEl = $("browse-status");
   grid.innerHTML = "";
 
   if (!restaurantsWithMenus || restaurantsWithMenus.length === 0) {
-    statusEl.textContent = "No open restaurants with safe dishes match your filter right now.";
+    statusEl.textContent = "No restaurants with safe dishes match your filter right now.";
     statusEl.classList.remove("hidden");
     return;
   }
   statusEl.classList.add("hidden");
 
-  for (const entry of restaurantsWithMenus) {
+  // Show open restaurants first, closed ones greyed out after
+  const sorted = restaurantsWithMenus.slice().sort((a, b) => {
+    const aOpen = a.restaurant.is_open ? 1 : 0;
+    const bOpen = b.restaurant.is_open ? 1 : 0;
+    return bOpen - aOpen;
+  });
+
+  for (const entry of sorted) {
     const rest = entry.restaurant;
-    const dishes = entry.dishes;
+    const dishes = TwiggyBrowse.filterSafeDishes(entry.dishes || []);
 
     const card = document.createElement("article");
-    card.className = "restaurant-card";
+    card.className = `restaurant-card${rest.is_open ? "" : " is-closed"}`;
 
     const head = document.createElement("div");
-    head.className = "rest-head";
+    head.className = "rest-header";
+
+    const restImg = document.createElement("img");
+    restImg.className = "rest-photo";
+    restImg.loading = "lazy";
+    restImg.src = TwiggyBrowse.getRestaurantImagePath(rest, dishes);
+    restImg.alt = rest.name;
 
     const titleWrap = document.createElement("div");
+    titleWrap.className = "rest-title-wrap";
+
     const nameEl = document.createElement("h3");
     nameEl.className = "rest-name";
     nameEl.textContent = rest.name;
+
     const cuisineEl = document.createElement("div");
     cuisineEl.className = "rest-cuisine";
     cuisineEl.textContent = rest.cuisine;
+
+    const meta = document.createElement("div");
+    meta.className = "rest-meta";
+    const etaText = rest.estimated_eta_minutes ? `${rest.estimated_eta_minutes} min` : "—";
+    meta.innerHTML =
+      `<span class="rating-badge">${STAR_SVG} ${rest.rating}</span>` +
+      `<span>${etaText}</span>` +
+      `<span>${TwiggyBrowse.formatPriceBand(rest.price_band)}</span>`;
+
     titleWrap.appendChild(nameEl);
     titleWrap.appendChild(cuisineEl);
+    titleWrap.appendChild(meta);
 
     const statusPill = document.createElement("span");
     statusPill.className = `status-pill ${rest.is_open ? "open" : "closed"}`;
     statusPill.textContent = rest.is_open ? "Open" : "Closed";
 
+    head.appendChild(restImg);
     head.appendChild(titleWrap);
     head.appendChild(statusPill);
+    card.appendChild(head);
 
-    const meta = document.createElement("div");
-    meta.className = "rest-meta";
-    const etaText = rest.estimated_eta_minutes ? `${rest.estimated_eta_minutes} min` : "—";
-    meta.textContent = `★ ${rest.rating} · ${TwiggyBrowse.formatPriceBand(rest.price_band)} · ${etaText}`;
+    if (!rest.is_open) {
+      const closedNote = document.createElement("div");
+      closedNote.className = "closed-note";
+      closedNote.textContent = `Currently closed · Hours: ${rest.open_hours || "Check back later"}`;
+      card.appendChild(closedNote);
+      grid.appendChild(card);
+      continue;
+    }
 
     const dishList = document.createElement("div");
     dishList.className = "dish-list";
@@ -267,13 +650,8 @@ function renderBrowseGrid(restaurantsWithMenus, city) {
       addBtn.onclick = async () => {
         addBtn.disabled = true;
         addBtn.textContent = "Adding...";
-        const res = await fetch("/api/cart/items", {
-          method: "POST",
-          headers: authHeaders(),
-          body: JSON.stringify({ dish_id: dish.id, quantity: 1 }),
-        });
-        const data = await res.json();
-        if (res.ok) {
+        const { ok, data } = await addDishToCart(dish.id, 1);
+        if (ok) {
           renderCart(data);
           addBtn.textContent = "Added";
           setTimeout(() => {
@@ -294,8 +672,6 @@ function renderBrowseGrid(restaurantsWithMenus, city) {
       dishList.appendChild(row);
     }
 
-    card.appendChild(head);
-    card.appendChild(meta);
     card.appendChild(dishList);
     grid.appendChild(card);
   }
@@ -303,13 +679,13 @@ function renderBrowseGrid(restaurantsWithMenus, city) {
 
 async function loadBrowse(query = "") {
   const statusEl = $("browse-status");
-  statusEl.textContent = "Loading open restaurants...";
+  statusEl.textContent = "Loading restaurants near you...";
   statusEl.classList.remove("hidden");
 
   const city = state.user?.city || "";
   const params = new URLSearchParams({
     city,
-    include_closed: "false",
+    include_closed: "true",
     respect_user_safety: "true",
     limit: "50",
   });
@@ -321,10 +697,13 @@ async function loadBrowse(query = "") {
     return;
   }
   const data = await res.json();
-  const openRestaurants = (data.restaurants || []).filter((r) => r.is_open);
+  const restaurants = data.restaurants || [];
 
-  const menus = await Promise.all(
-    openRestaurants.map(async (rest) => {
+  const entries = await Promise.all(
+    restaurants.map(async (rest) => {
+      if (!rest.is_open) {
+        return { restaurant: rest, dishes: [] };
+      }
       const mRes = await fetch(
         `/api/restaurants/${encodeURIComponent(rest.id)}/menu?include_unsafe=false`,
         { headers: authHeaders() }
@@ -338,7 +717,31 @@ async function loadBrowse(query = "") {
     })
   );
 
-  renderBrowseGrid(menus.filter(Boolean), data.city || city);
+  renderBrowseGrid(entries.filter(Boolean), data.city || city);
+}
+
+async function saveProfilePatch(patch, statusElId) {
+  const statusEl = $(statusElId);
+  statusEl.classList.add("hidden");
+  const res = await fetch("/api/profile", {
+    method: "PATCH",
+    headers: authHeaders(),
+    body: JSON.stringify(patch),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    statusEl.textContent = data?.detail || "Could not save changes.";
+    statusEl.style.color = "var(--danger)";
+    statusEl.classList.remove("hidden");
+    return;
+  }
+  state.user = data;
+  renderProfile(state.user);
+  renderCategories();
+  statusEl.textContent = "Saved! Updating safe dishes...";
+  statusEl.style.color = "var(--ok)";
+  statusEl.classList.remove("hidden");
+  await loadBrowse($("browse-search-input").value.trim());
 }
 
 async function loadWorkspace() {
@@ -346,13 +749,19 @@ async function loadWorkspace() {
   if (!me.ok) {
     localStorage.removeItem("twiggy_token");
     state.token = "";
+    $("auth-topbar").classList.remove("hidden");
     $("auth-view").classList.remove("hidden");
     $("app-view").classList.add("hidden");
     return;
   }
   state.user = await me.json();
   renderProfile(state.user);
+  renderCategories();
+  renderOffers();
   updateHelpBubbleVisibility();
+  setActiveTab("home");
+
+  $("auth-topbar").classList.add("hidden");
   $("auth-view").classList.add("hidden");
   $("app-view").classList.remove("hidden");
 
@@ -365,6 +774,7 @@ async function loadWorkspace() {
   if (ordersRes.ok) renderOrders((await ordersRes.json()).orders);
 }
 
+// Auth tabs & forms
 $("tab-login").onclick = () => {
   $("tab-login").classList.add("active");
   $("tab-signup").classList.remove("active");
@@ -426,6 +836,56 @@ $("signup-form").onsubmit = async (e) => {
   await loadWorkspace();
 };
 
+// Header & search
+$("header-location-btn").onclick = () => openProfileDrawer("profile-address-form");
+$("profile-menu-btn").onclick = () => openProfileDrawer("drawer-profile-panel");
+$("profile-close-btn").onclick = () => closeProfileDrawer();
+$("profile-backdrop").onclick = () => closeProfileDrawer();
+
+$("browse-search-input").oninput = () => updateSearchClearButton();
+$("search-clear-btn").onclick = async () => {
+  $("browse-search-input").value = "";
+  state.activeCategory = "";
+  updateSearchClearButton();
+  renderCategories();
+  await loadBrowse("");
+};
+$("category-reset-btn").onclick = async () => {
+  $("browse-search-input").value = "";
+  state.activeCategory = "";
+  updateSearchClearButton();
+  renderCategories();
+  await loadBrowse("");
+};
+$("browse-search-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const q = $("browse-search-input").value.trim();
+  state.activeCategory = q;
+  updateSearchClearButton();
+  renderCategories();
+  setActiveTab("home");
+  await loadBrowse(q);
+};
+
+// Profile menu items
+$("menu-track-order").onclick = () => {
+  closeProfileDrawer();
+  setActiveTab("orders");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+};
+$("menu-offers").onclick = () => {
+  closeProfileDrawer();
+  setActiveTab("home");
+  $("offers-section").scrollIntoView({ behavior: "smooth", block: "start" });
+};
+$("menu-address").onclick = () => showDrawerPanel("profile-address-form");
+$("menu-diet").onclick = () => showDrawerPanel("profile-diet-form");
+$("menu-history").onclick = () => {
+  closeProfileDrawer();
+  setActiveTab("orders");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+};
+$("menu-settings").onclick = () => showDrawerPanel("drawer-profile-panel");
 $("logout-btn").onclick = () => {
   localStorage.removeItem("twiggy_token");
   state.token = "";
@@ -433,6 +893,53 @@ $("logout-btn").onclick = () => {
   location.reload();
 };
 
+$("profile-address-form").onsubmit = async (e) => {
+  e.preventDefault();
+  await saveProfilePatch(
+    {
+      city: $("pf-city").value,
+      address: $("pf-address").value.trim(),
+    },
+    "pf-address-status"
+  );
+};
+$("profile-diet-form").onsubmit = async (e) => {
+  e.preventDefault();
+  const allergens = $("pf-allergens").value
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  await saveProfilePatch(
+    {
+      diet: $("pf-diet").value,
+      allergens,
+      default_budget: parseInt($("pf-budget").value || "500", 10),
+    },
+    "pf-diet-status"
+  );
+};
+
+// Bottom nav
+$("nav-home").onclick = () => {
+  setActiveTab("home");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+};
+$("nav-search").onclick = () => {
+  setActiveTab("home");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  $("browse-search-input").focus();
+};
+$("nav-orders").onclick = async () => {
+  setActiveTab("orders");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  const res = await fetch("/api/orders", { headers: authHeaders() });
+  if (res.ok) renderOrders((await res.json()).orders);
+};
+$("nav-account").onclick = () => openProfileDrawer("drawer-profile-panel");
+$("order-again-view-all").onclick = () => $("nav-orders").click();
+$("cart-bar").onclick = () => $("nav-orders").click();
+
+// Cart & orders actions
 $("clear-cart-btn").onclick = async () => {
   const res = await fetch("/api/cart", { method: "DELETE", headers: authHeaders() });
   if (res.ok) renderCart(await res.json());
@@ -449,14 +956,10 @@ $("preview-btn").onclick = async () => {
   $("chat-form").dispatchEvent(new Event("submit"));
 };
 
+// Floating Genie chat button
 $("genie-fab").onclick = () => openChat();
 $("genie-help-bubble").onclick = () => openChat();
 $("chat-close-btn").onclick = () => closeChat();
-
-$("browse-search-form").onsubmit = async (e) => {
-  e.preventDefault();
-  await loadBrowse($("browse-search-input").value.trim());
-};
 
 $("chat-form").onsubmit = async (e) => {
   e.preventDefault();
@@ -507,7 +1010,7 @@ $("chat-form").onsubmit = async (e) => {
         const ordRes = await fetch("/api/orders", { headers: authHeaders() });
         if (ordRes.ok) renderOrders((await ordRes.json()).orders);
       } else if (evt.type === "error") {
-        appendMessage("assistant", `⚠ ${evt.error}`);
+        appendMessage("assistant", `Error: ${evt.error}`);
       }
     }
   }
